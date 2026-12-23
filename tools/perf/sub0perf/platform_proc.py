@@ -61,6 +61,17 @@ def cpu_times():
         return None
 
 
+def available_mib():
+    """Memory that can be given to a new process without swapping, in MiB, or None where it is not read (only Linux is)."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
 def pid_alive(pid):
     """Whether a process with this id exists (never signals it: os.kill would terminate it on Windows)."""
     return sub0platform_proc.alive(pid) if pid > 0 else False

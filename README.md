@@ -18,6 +18,9 @@ sub0perf_add_benchmark(MyLibrary_Bench bench_my_library.cpp METRICS perf/metrics
 
 Releases are git tags (`v0.2.0`: the `sub0perf_*` / `SUB0PERF_*` names, processes from Sub0Platform, docs-only branch detection, bounded runs, correctness before timing). Consumers pin the tag's commit SHA. The old `sub0math_*` / `SUB0MATH_*` names were removed in `v0.3.0`. A local Sub0Platform checkout replaces the one Sub0Perf fetches: set `CPM_Sub0Platform_SOURCE`.
 
+Sessions sharing a machine run builds and tests with `python3 tools/perf/bench_check.py lease run -- <command>`: they run together,
+timing runs alone, and a caller that waits says who holds the machine ([docs/PERFORMANCE.md](docs/PERFORMANCE.md#sharing-the-machine-lease-run)).
+
 See [examples/bench_sample.cpp](examples/bench_sample.cpp) and [docs/PERFORMANCE.md](docs/PERFORMANCE.md) (timing budgets,
 the gate, deterministic metrics, output contract, profiling) and [docs/PERF_LOOP.md](docs/PERF_LOOP.md) (the improve loop).
 

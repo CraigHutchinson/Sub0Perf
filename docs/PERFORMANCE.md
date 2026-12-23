@@ -12,9 +12,9 @@ sub0perf_add_benchmark(MyLibrary_Bench bench_my_library.cpp)    # plus _json/_ch
 **Sub0Platform.** Process launching (`proc.launch`, with the timeout and CPU pin) and pid checks come from the `sub0platform` Python package,
 which the tooling does not install: configuring fetches Sub0Platform with CPM (`DOWNLOAD_ONLY`, under the package name `Sub0PerfPlatform`, so a consumer's own Sub0Platform pin and `SOURCE_SUBDIR` never collide with it) at the exact revision `SUB0PERF_PLATFORM_TAG`. To use a local checkout, set `CPM_Sub0Platform_SOURCE` to a checkout with both `proc.launch` and `sub0platform.lease`. Clear an older cached `SUB0PERF_PLATFORM_TAG` when upgrading. The CMake targets pass its `python/` directory to the tooling as `SUB0PERF_PLATFORM_DIR`, `install-hooks --platform-dir` records it in `.git/sub0perf/config.json` (`platform_python`) so a git hook finds it, and `platform_path.py` puts it on `sys.path`. Lookup order: an importable `sub0platform`, `SUB0PERF_PLATFORM_DIR`, the git config. With none the command stops with one line naming the configure step. Running `bench_check.py` by hand in a repository whose hooks are not installed needs `SUB0PERF_PLATFORM_DIR` set. The machine-wide power and clock readings (`power.py`, `speed.py`, `cpu_times`) stay here until Sub0Platform's host module exists.
 
-**Machine lease.** Timed commands and CMake targets take the exclusive per-user Sub0Platform machine lease before calibration or timing. The per-repository gate lock is acquired inside it. Standalone smoke, metrics and evidence checks run independently.
+**Machine lease.** Timed commands and CMake targets take the exclusive per-user Sub0Platform machine lease before calibration or timing. The per-repository gate lock is acquired inside it. Standalone smoke, metrics and evidence checks run independently. Builds and functional tests that run on a shared machine take the same lease shared through `lease run` (below).
 
-Interactive runs, including `run`, `auto`, `compare`, and `workload measure`, name the holder and wait up to 15 minutes. Use `--no-wait` for immediate refusal. A pre-push gate waits up to 120 seconds. On timeout it records the unmeasured range in `.git/sub0perf/deferred.json` and allows the push. A gate measures the deferred changes against the existing baseline when its build includes those commits, at its selected coverage level. Set `SUB0PERF_LEASE_STRICT=1` to refuse the push on timeout.
+Interactive runs, including `run`, `auto`, `compare`, and `workload measure`, name the holder and wait up to 15 minutes. Use `--no-wait` for immediate refusal. A waiting command says at once who holds the machine (tool, command, pid, since when) and how long it will wait, repeats it every 30 seconds, and a refusal exits with status **75** and `retry: held by ...`. The after-build report (`SUB0PERF_ON_BUILD=REPORT`) never waits or fails: with the machine in use the build is not measured. A pre-push gate waits up to 120 seconds. On timeout it records the unmeasured range in `.git/sub0perf/deferred.json` and allows the push. A gate measures the deferred changes against the existing baseline when its build includes those commits, at its selected coverage level. Set `SUB0PERF_LEASE_STRICT=1` to refuse the push on timeout.
 
 A blocked `sub0perf-outcome-1` includes a `blocked` object with `reason`, `holders`, `wait_seconds` and `deferred`. The status is `BLOCKED` for refusal and `DEFERRED` for a push that was recorded for later measurement. Workload measurement retains its existing outcome schema and includes the same `blocked` object.
 
@@ -211,6 +211,30 @@ log, or care about a dirty tree or `SUB0PERF_SKIP`, and `args.changed_paths` rep
 range (the selftest injects a docs-only list and a code list). The benchmark names come from the baseline and the
 coverage state, since listing them would run the benchmark executable. `choose_benchmarks` and the preview share
 `make_quick_plan`, so the plan is the one a real quick gate makes.
+
+### Sharing the machine: `lease run`
+
+Sessions that share a machine run their builds and tests through the lease instead of a lock file of their own:
+
+```sh
+python3 <Sub0Perf>/tools/perf/bench_check.py lease run -- cmake --build build/default
+python3 <Sub0Perf>/tools/perf/bench_check.py lease run -- ctest --preset quick --test-dir build/default
+python3 <Sub0Perf>/tools/perf/bench_check.py lease run --exclusive -- <a command that times something>
+```
+
+| Holder | Runs with | Excluded by |
+|---|---|---|
+| shared (default: builds, functional tests) | other shared holders | an exclusive holder, or one waiting |
+| exclusive (benchmarks and timing; the tooling's own commands take it themselves) | nothing | any holder |
+
+Shared commands are bounded to protect memory: at most `--slots` (3, `SUB0PERF_SLOTS`) at once; each gets `CMAKE_BUILD_PARALLEL_LEVEL` and
+`CTEST_PARALLEL_LEVEL` of `--jobs` (8, `SUB0PERF_JOBS`) unless already set (an explicit `-j` wins); none starts with less than
+`--min-free-mib` (2048, `SUB0PERF_MIN_FREE_MIB`; Linux only) available. A command that must wait says why at once and every `--progress`
+(30) seconds, and after `--wait` (900, `SUB0PERF_LEASE_WAIT`) seconds exits **75** with `retry: held by ...` without running. Otherwise the
+exit status is the command's own. The locks are the operating system's: a holder that dies never blocks. A `lease run` inside another is
+covered by it; asking for `--exclusive` inside a shared one is refused at once. So do not wrap a whole `git push` whose hook measures: wrap
+the build and test steps (inside a shared lease the pre-push gate defers its measurement). Sub0Platform's `python/` directory comes from
+`SUB0PERF_PLATFORM_DIR`, or a `Sub0Platform` checkout beside this repository.
 
 ### Machine lease status
 

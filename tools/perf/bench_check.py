@@ -10,6 +10,7 @@ noise, and paired comparisons with hand-written references.
   bench_check.py compare  --exe NEW (--against OLD | --kept [SHA]) [--filter TEXT] [--rounds 10]       (interleaved A/B of two builds, >= 10 rounds)
   bench_check.py metrics  --spec perf/metrics.json (--results metrics.json | --exe BENCH)                (exact/max/xfail; no timing)
   bench_check.py accept   --spec perf/metrics.json (--results F | --exe BENCH) --metric NAME ... --reason TEXT   (logged, like a baseline)
+  bench_check.py lease run [--exclusive] [--wait S] -- COMMAND ...          (build and test together; timing alone)
   bench_check.py lease-status [--format json]                               (advisory machine lease owner records)
   bench_check.py topology [--format json]                                   (physical core siblings; no timing)
   bench_check.py gate     [--repo DIR] [--confirm-rounds 4]                      (the pre-push hook; reads .git/sub0perf/config.json)
@@ -85,6 +86,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+if sys.argv[1:2] == ["lease"]:  # before the other commands' imports: this one also finds a Sub0Platform checkout beside this one
+    from sub0perf.leaserun import main as lease_main  # noqa: E402
+
+    if __name__ == "__main__":
+        sys.exit(lease_main(sys.argv[2:]))
 
 from sub0perf.cli import main  # noqa: E402
 

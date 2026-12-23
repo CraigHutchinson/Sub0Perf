@@ -48,7 +48,7 @@ class MachinePolicyTest(unittest.TestCase):
                     with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()) as stdout:
                         result = cli.main()
                     data = json.loads(stdout.getvalue())
-                    self.assertEqual((result, data["schema"], data["status"]), (1, output.OUTCOME_SCHEMA, "BLOCKED"))
+                    self.assertEqual((result, data["schema"], data["status"]), (75, output.OUTCOME_SCHEMA, "BLOCKED"))
                     self.assertEqual(data["blocked"]["holders"][0]["tool"], "fixture")
                     self.assertEqual(data, json.loads(outcome_file.read_text(encoding="utf-8")))
 
@@ -90,7 +90,7 @@ class MachinePolicyTest(unittest.TestCase):
         path = self.lease.defaultLockFile()
         command = ["--no-wait", "--", sys.executable, "-c", code, str(path)]
         with self.lease.acquire("shared", "fixture", "serve"), contextlib.redirect_stdout(io.StringIO()) as stdout:
-            self.assertEqual(cli.timed_exec(command), 1)
+            self.assertEqual(cli.timed_exec(command), 75)
         self.assertIn("held by fixture", stdout.getvalue())
         with mock.patch.dict(os.environ, {"PYTHONPATH": str(Path(self.lease.__file__).parents[1])}):
             self.assertEqual(cli.timed_exec(command), 0)
@@ -107,7 +107,7 @@ class MachinePolicyTest(unittest.TestCase):
             code = workload.main(["measure", "--spec", str(spec), "--repo", str(self.root),
                                   "--out", str(result), "--no-wait"])
         data = json.loads(stdout.getvalue())
-        self.assertEqual((code, data["schema"], data["status"]), (1, "sub0perf-workload-outcome-1", "refused"))
+        self.assertEqual((code, data["schema"], data["status"]), (75, "sub0perf-workload-outcome-1", "refused"))
         self.assertEqual(data["blocked"]["holders"][0]["tool"], "fixture")
         self.assertFalse(result.exists())
 
