@@ -264,7 +264,7 @@ def main(argv=None):
         return int(result["memory_verdict"] == "over-budget")
     except machine.Busy as error:
         print(json.dumps(outcome("refused", error=str(error), blocked=error.blocked(), next_action=machine.NEXT_ACTION)))
-        return 1
+        return machine.BLOCKED_EXIT
     except (OSError, ValueError, KeyError, TypeError, TimeoutError, LockTimeout, machine.Unavailable) as error:
         parser.error(str(error))
 

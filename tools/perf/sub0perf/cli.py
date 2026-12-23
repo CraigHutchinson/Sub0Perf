@@ -10,6 +10,7 @@ noise, and paired comparisons with hand-written references.
   bench_check.py compare  --exe NEW (--against OLD | --kept [SHA]) [--filter TEXT] [--rounds 10]       (interleaved A/B of two builds, >= 10 rounds)
   bench_check.py metrics  --spec perf/metrics.json (--results metrics.json | --exe BENCH)                (exact/max/xfail; no timing)
   bench_check.py accept   --spec perf/metrics.json (--results F | --exe BENCH) --metric NAME ... --reason TEXT   (logged, like a baseline)
+  bench_check.py lease run [--exclusive] [--wait S] -- COMMAND ...          (build and test together; timing alone)
   bench_check.py lease-status [--format json]                               (advisory machine lease owner records)
   bench_check.py topology [--format json]                                   (physical core siblings; no timing)
   bench_check.py gate     [--repo DIR] [--level quick|full] [--budget SECONDS] [--confirm-rounds 4]                      (the pre-push hook; reads .git/sub0perf/config.json)
@@ -289,6 +290,9 @@ def timed_exec(argv):
 
 
 def main():
+    if sys.argv[1:2] == ["lease"]:
+        from .leaserun import main as lease_main
+        return lease_main(sys.argv[2:])
     if sys.argv[1:2] == ["timed-exec"]:
         return timed_exec(sys.argv[2:])
     # Keep the legacy benchmark parser/commands unchanged; workload evidence has its own
@@ -407,9 +411,14 @@ def main():
         timed = args.command in ("run", "auto", "compare") or (args.command == "power" and args.exe and args.baseline)
         if not timed:
             return commands[args.command](args)
+        # The after-build report never stalls or fails the build it follows: with the machine in use it is skipped.
+        after_build = args.command == "auto" and args.report_only
         try:
-            held = machine.take(args.command, no_wait=args.no_wait)
+            held = machine.take(args.command, no_wait=args.no_wait or after_build)
         except machine.Busy as error:
+            if after_build:
+                print(f"sub0perf: not measured after this build (run it when the machine is free): {error}")
+                return 0
             return machine.report_blocked(args, error)
         except machine.Unavailable as error:
             return machine.report_unavailable(error)

@@ -192,7 +192,7 @@ class GateDecisionTest(RepoTestCase):
             self.assertIn("serving requests", pending[0]["reason"])
 
             code, text = self.gate("ac", no_wait=True, output_format="json", SUB0PERF_LEASE_STRICT="1")
-            self.assertEqual(code, 1, text)
+            self.assertEqual(code, 75, text)
             data = json.loads(text.splitlines()[-1])
             self.assertEqual((data["status"], data["blocked"]["deferred"]), ("BLOCKED", False))
             self.assertEqual(deferral.load(self.perf), pending)

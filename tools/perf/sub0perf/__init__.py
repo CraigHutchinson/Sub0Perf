@@ -15,6 +15,8 @@ Modules, lowest layer first:
   report         the tables
   accept         recording a baseline and accepting changes (the logged `accepted` list)
   lock           one measuring run per repository
+  machine        the machine lease: how long to wait, what to say, what a busy machine means
+  leaserun       `lease run`: any command under the lease (builds and tests share it, timing takes it alone)
   hooks          installing the git hooks and chaining existing ones
   gate           the pre-push gate
   cli            argument parsing and the commands
